@@ -2,10 +2,11 @@ import crypto from 'crypto';
 import { adminAuth } from '../lib/firebase-admin.js';
 import { getOrCreatePenggunaProfile, getOrCreateUser } from '../db/users.js';
 
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const SESSION_SECRET = process.env.SESSION_SECRET || (process.env.VERCEL ? null : crypto.randomBytes(32).toString('hex'));
 const INITIAL_ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'thisfakeakun@gmail.com').toLowerCase();
 
 export function signToken(payload) {
+  if (!SESSION_SECRET) throw new Error('SESSION_SECRET wajib diatur pada environment production.');
   const fullPayload = {
     ...payload,
     exp: Date.now() + 24 * 60 * 60 * 1000,
@@ -16,6 +17,7 @@ export function signToken(payload) {
 }
 
 export function verifyToken(token) {
+  if (!SESSION_SECRET) return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [encoded, signature] = parts;

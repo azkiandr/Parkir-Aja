@@ -6,6 +6,38 @@ Tagline tambahan: **Park smarter, live better.**
 
 > Catatan demo: ANPR/CCTV, kartu e-money, dan pembayaran disimulasikan. Scan QR memakai kamera boleh nyata. Member/staff/e-money tetap tersedia, akun tamu/guest juga boleh parkir.
 
+## Deploy ke Vercel
+
+Repo ini sudah memakai Vercel Functions untuk API (`api/index.js`) dan Vite untuk frontend. Backend tetap menggunakan MySQL; database harus berada di layanan MySQL eksternal yang menerima koneksi TLS dari Vercel. MySQL lokal/XAMPP tidak dapat dipakai oleh deployment.
+
+### 1. Siapkan database production
+
+Buat database MySQL kosong khusus deployment. Import `database/parkiraja_mysql_vercel.sql` ke database tersebut; file ini tidak menjalankan `DROP DATABASE`, `CREATE DATABASE`, atau `USE PROJECT`. Jangan import file ini ke database yang sudah berisi data karena perintah `CREATE TABLE` akan gagal jika tabel telah ada. API tidak membuat tabel; ia hanya mengisi data awal ketika tabel sudah ada dan tabel lokasi masih kosong.
+
+### 2. Environment Variables di Vercel
+
+Di Project Settings → Environment Variables, atur untuk Production dan Preview:
+
+```env
+DB_CLIENT=mysql
+MYSQL_URL=mysql://USER:PASSWORD@HOST:3306/DATABASE
+MYSQL_SSL=true
+DB_CONNECTION_LIMIT=3
+SESSION_SECRET=<random minimal 32 karakter>
+```
+
+`MYSQL_URL` harus berasal dari provider database Anda; encode karakter khusus username/password sebagai URL. Jika provider menyediakan host/user/password terpisah, kosongkan `MYSQL_URL` dan isi `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE` serta `MYSQL_SSL=true`.
+
+Jika login Firebase Google dipakai, tambahkan `FIREBASE_SERVICE_ACCOUNT_JSON` sebagai satu baris JSON service account dari Firebase. Jangan commit nilai rahasia ini. Project ID frontend dibaca dari `firebase-applet-config.json`.
+
+Vercel akan memakai `npm run build` dan output `dist` dari `vercel.json`. API tersedia di origin yang sama, jadi `VITE_API_URL` dapat dikosongkan. `VITE_PUBLIC_URL` juga dapat dikosongkan agar QR memakai domain deployment yang sedang dibuka.
+
+### 3. Import dan deploy
+
+Hubungkan repository ke Vercel dengan root directory di root repo ini. Sebelum deploy, import `database/parkiraja_mysql_vercel.sql` ke database baru. Pastikan tabel dan trigger sudah tersedia. Setelah deploy, cek `/api/health`, lalu login ke demo dan lakukan alur tiket di Preview.
+
+Catatan: Remote Demo lintas perangkat memakai penyimpanan memori proses untuk command bus; fungsi serverless tidak menjamin permintaan berikutnya berjalan pada instance yang sama. Sinkronisasi lintas perangkat memerlukan penyimpanan bersama sebelum fitur itu dapat diandalkan di production.
+
 ---
 
 ## 1. Siapkan MySQL XAMPP
