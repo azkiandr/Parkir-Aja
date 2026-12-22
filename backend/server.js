@@ -12,28 +12,24 @@ import { createMemberRouter } from './routes/memberRoutes.js';
 import { createAdminRouter } from './routes/adminRoutes.js';
 import { createDemoRouter } from './routes/demoRoutes.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const ROOT_DIR = path.resolve(__dirname, '..');
-const PORT = Number(process.env.PORT) || 3000;
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-async function startServer() {
+export function createApp({ serverless = false } = {}) {
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '1mb' }));
   app.use(optionalAuth);
+  app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 
-  // Pastikan data awal tersedia saat pertama kali API diakses
   app.use('/api', async (_req, res, next) => {
     try {
       await ensureSeeded();
       next();
     } catch (error) {
       console.error('Database initialization error:', error);
-      res.status(503).json({ error: 'Database belum siap. Silakan coba lagi sebentar.' });
+      res.status(503).json({ error: 'Database belum siap. Periksa konfigurasi database production.' });
     }
   });
 
-  // Pasang router modular per fitur
   app.use('/api', createPublicRouter());
   app.use('/api/auth', createAuthRouter());
   app.use('/api/tiket', createTiketRouter());
@@ -41,25 +37,34 @@ async function startServer() {
   app.use('/api/admin', createAdminRouter());
   app.use('/api/demo', createDemoRouter());
 
-  // Sajikan Frontend (Vite dev middleware atau static dist saat produksi)
-  if (process.env.NODE_ENV === 'production') {
+  if (!serverless && process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(ROOT_DIR, 'dist');
     app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
-  } else {
-    const vite = await createViteServer({
-      configFile: path.resolve(ROOT_DIR, 'vite.config.ts'),
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
+    app.get('*', (_req, res) => res.sendFile(path.join(distDir, 'index.html')));
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`ParkirAja backend running on http://localhost:${PORT}`);
-  });
+  return app;
 }
 
-startServer();
+if (!process.env.VERCEL) {
+  const app = createApp();
+  const PORT = Number(process.env.PORT) || 3000;
+  if (process.env.NODE_ENV !== 'production') {
+    const startLocal = async () => {
+      const vite = await createViteServer({
+        configFile: path.resolve(ROOT_DIR, 'vite.config.ts'),
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+      app.listen(PORT, '0.0.0.0', () => {
+        console.log(`ParkirAja backend running on http://localhost:${PORT}`);
+      });
+    };
+    startLocal();
+  } else {
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`ParkirAja backend running on http://localhost:${PORT}`);
+    });
+  }
+}
