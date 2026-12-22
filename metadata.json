@@ -1,0 +1,6 @@
+{
+  "name": "ParkirAja",
+  "description": "Sistem manajemen parkir cerdas untuk pengguna mobile dan petugas admin lokasi dengan fitur zona real-time, Find My Vehicle, membership, dan pos pembayaran.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
